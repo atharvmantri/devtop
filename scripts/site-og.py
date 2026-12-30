@@ -46,6 +46,8 @@ PAGES = {
     "guides/laravel-valet-alternative": ("A Laravel Valet alternative", "When a site is more than PHP: workers, front ends, mail.", "domains.png"),
     "guides/mamp-alternative-mac": ("A MAMP alternative", "For framework dev servers, PostgreSQL and mixed stacks.", "services.png"),
     "guides/mailpit-alternative-mac": ("Mailpit or Devtop?", "Catching local email on a Mac, and which to pick.", "mail.png"),
+    "guides/run-with-devtop-button": ("A Run with Devtop button", "Clone your repository into Devtop from its README.", "projects.png"),
+    "run": ("Open in Devtop", "Devtop asks before it clones anything.", "projects.png"),
     "guides/which-project-is-this-process": ("Which project is this process?", "Find the project behind a “node” or “php” process on your Mac.", "processes.png"),
 }
 
