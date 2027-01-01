@@ -132,4 +132,19 @@ final class PortBookTests: XCTestCase {
         }
         XCTAssertEqual(StackFile.load().first?.parts.first?.port, 3000)
     }
+    func testMergeReportsOnlyPortsKeptFromADifferentOwner() {
+        var mine = PortBook(), other = PortBook()
+        mine.reserved = [ReservedPort(port: 3000, owner: "reports"), ReservedPort(port: 5432, owner: "postgres")]
+        other.reserved = [ReservedPort(port: 3000, owner: "admin"), ReservedPort(port: 5432, owner: "postgres"), ReservedPort(port: 6379, owner: "redis")]
+        let kept = mine.merge(other)
+        XCTAssertEqual(kept.map(\.text), ["3000 stays with reports. The imported list gives it to admin."])
+        XCTAssertEqual(mine.reserved.map(\.port), [3000, 5432, 6379])
+        XCTAssertEqual(mine.reserved.first?.owner, "reports")
+    }
+    func testMergeWithSameOwnersHasNothingToSay() {
+        var mine = PortBook(), other = PortBook()
+        mine.reserved = [ReservedPort(port: 3000, owner: "reports")]
+        other.reserved = [ReservedPort(port: 3000, owner: "reports")]
+        XCTAssertTrue(mine.merge(other).isEmpty)
+    }
 }

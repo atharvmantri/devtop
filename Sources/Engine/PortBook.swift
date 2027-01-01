@@ -47,12 +47,26 @@ public struct PortBook: Codable, Hashable, Sendable {
         folder = r.scope
     }
 
-    /// Adds another book's ports, keeping what is here where both have one.
-    public mutating func merge(_ b: PortBook) {
-        for e in b.reserved where !reserved.contains(where: { $0.port == e.port }) { reserved.append(e) }
+    /// A port both lists have, given to different owners: this list's owner is kept and the other's is left out.
+    public struct Disagreement: Hashable, Sendable {
+        public var port: UInt16, kept: String, left: String
+        /// For example "3000 stays with reports. The imported list gives it to admin."
+        public var text: String { "\(port) stays with \(kept). The imported list gives it to \(left)." }
+    }
+
+    /// Adds another book's ports, keeping what is here where both have one. Returns the ports kept where the other
+    /// list names a different owner, so the caller can say so.
+    @discardableResult public mutating func merge(_ b: PortBook) -> [Disagreement] {
+        var out: [Disagreement] = []
+        for e in b.reserved {
+            if let mine = reserved.first(where: { $0.port == e.port }) {
+                if mine.owner != e.owner, !out.contains(where: { $0.port == e.port }) { out.append(Disagreement(port: e.port, kept: mine.owner, left: e.owner)) }
+            } else { reserved.append(e) }
+        }
         if ranges.isEmpty { ranges = b.ranges }
         if passing.isEmpty { passing = b.passing }
         folder = folder ?? b.folder
+        return out
     }
 
     /// Whether names a list uses for a project mean this saved one: its folder, or the one around it.

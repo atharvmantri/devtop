@@ -9,11 +9,14 @@ import SwiftUI
         (try? String(contentsOfFile: path, encoding: .utf8)).map { PortBook(importing: PortRegistry(markdown: $0), stacks: stacks) }
     }
     /// Puts the file's ports into Devtop's list and keeps the list here from now on. The file itself isn't changed.
-    static func takeOver(_ book: PortBook, model: Model) {
-        guard !Demo.on else { return }
-        PortBookFile.update { $0.merge(book) }
+    /// Returns a line for each port that stays with its owner here while the file gives it to another.
+    static func takeOver(_ book: PortBook, model: Model) -> [String] {
+        guard !Demo.on else { return [] }
+        var kept: [PortBook.Disagreement] = []
+        PortBookFile.update { kept = $0.merge(book) }
         UserDefaults.standard.set(PortBookFile.own, forKey: "portsRegistry")
         model.portsChanged()
+        return kept.map(\.text)
     }
     static func save(_ p: ReservedPort, replacing old: ReservedPort?, model: Model) {
         guard !Demo.on else { return }
@@ -35,6 +38,9 @@ struct TakeOverPortsSheet: View {
     let path: String, model: Model
     @Environment(\.dismiss) private var dismiss
     @State private var book: PortBook?
+    /// What stayed as it was when the file's list disagreed; shown before the sheet closes.
+    @State private var kept: [String] = []
+    @State private var taken = false
     var body: some View {
         SheetFrame(title: "Keep the Port List in Devtop", symbol: "checklist",
                    subtitle: "One list for your projects and everything else that has a port. Devtop gives out new ports from it, and so do the agents you connected.") {
@@ -50,10 +56,21 @@ struct TakeOverPortsSheet: View {
             }.contentPanel(cornerRadius: 10)
             Text("\((path as NSString).abbreviatingWithTildeInPath) isn't changed. Devtop stops reading it, so you can keep it as a copy or remove it.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !kept.isEmpty {
+                Text(kept.joined(separator: "\n")).font(.caption).foregroundStyle(Color(nsColor: Tone.warning.color)).fixedSize(horizontal: false, vertical: true)
+            }
         } footer: {
-            Button("Cancel") { dismiss() }.secondaryAction().keyboardShortcut(.cancelAction)
-            Button("Keep It in Devtop") { if let book { PortListFlow.takeOver(book, model: model) }; dismiss() }
+            if taken {
+                Button("Done") { dismiss() }.primaryAction().keyboardShortcut(.defaultAction)
+            } else {
+                Button("Cancel") { dismiss() }.secondaryAction().keyboardShortcut(.cancelAction)
+                Button("Keep It in Devtop") {
+                    guard let book else { return }
+                    kept = PortListFlow.takeOver(book, model: model)
+                    if kept.isEmpty { dismiss() } else { taken = true }
+                }
                 .primaryAction().keyboardShortcut(.defaultAction).disabled(book == nil)
+            }
         }
         .frame(width: 480)
         .onAppear { book = PortListFlow.read(path, stacks: model.stacks.stacks) }

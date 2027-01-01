@@ -95,9 +95,11 @@ case "registry":
         guard let t = try? String(contentsOfFile: file, encoding: .utf8) else { fail("Can't read \(args[2]).") }
         let book = PortBook(importing: PortRegistry(markdown: t), stacks: StackFile.load())
         guard !book.reserved.isEmpty || !book.ranges.isEmpty else { fail("No port tables in \(args[2]).") }
-        let now = PortBookFile.update { $0.merge(book) }
+        var disagreements: [PortBook.Disagreement] = []
+        let now = PortBookFile.update { disagreements = $0.merge(book) }
         if ProcessInfo.processInfo.environment["DEVTOP_SUPPORT"] == nil { UserDefaults(suiteName: "io.github.islandboymv.devtop")?.set(PortBookFile.own, forKey: "portsRegistry") }
         print("Devtop keeps the port list now: \(now.reserved.count) reserved ports, \(now.reserved.filter(\.isLocked).count) of them locked, and \(now.ranges.count) ranges. \(args[2]) isn't read any more.")
+        for d in disagreements { print(d.text) }
     } else {
         let r = PortRegistry.current()
         if json { out(r.all.sorted { $0.port < $1.port }.map { ["port": Int($0.port), "owner": $0.owner, "projects": $0.projects, "service": $0.service, "locked": r.locked.contains($0.port)] }) }

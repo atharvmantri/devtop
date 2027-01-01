@@ -31,7 +31,8 @@ import SwiftUI
     }
 
     /// Keeps a copy of what is here now, then restores. Returns where the copy went.
-    static func restore(_ b: SettingsBackup, _ plan: SettingsBackup.Plan, model: Model) throws -> String {
+    static func restore(_ b: SettingsBackup, _ plan: SettingsBackup.Plan, model: Model) throws -> (copy: String, portNotes: [String]) {
+        var kept: [PortBook.Disagreement] = []
         try FileManager.default.createDirectory(atPath: SettingsBackup.folder, withIntermediateDirectories: true)
         let copy = SettingsBackup.folder + "/" + SettingsBackup.fileName().replacingOccurrences(of: ".devtop", with: " (before restore).devtop")
         try current(model).encoded().write(to: URL(fileURLWithPath: copy), options: .atomic)
@@ -45,9 +46,9 @@ import SwiftUI
             }
         }
         for t in plan.newTasks { TaskStore.shared.save(t) }
-        if let p = b.ports, !p.reserved.isEmpty || !p.ranges.isEmpty { PortBookFile.update { $0.merge(p) } }
+        if let p = b.ports, !p.reserved.isEmpty || !p.ranges.isEmpty { PortBookFile.update { kept = $0.merge(p) } }
         for (k, v) in b.preferenceValues { UserDefaults.standard.set(v, forKey: k) }
-        return copy
+        return (copy, kept.map(\.text))
     }
 }
 
@@ -118,8 +119,8 @@ struct RestoreSheet: View {
             Button("Cancel") { dismiss() }.secondaryAction().keyboardShortcut(.cancelAction)
             Button("Restore") {
                 do {
-                    let copy = try BackupFlow.restore(backup, plan, model: model)
-                    done("Restored. Your previous settings are in \((copy as NSString).abbreviatingWithTildeInPath). Some preferences apply the next time Devtop opens.")
+                    let (copy, portNotes) = try BackupFlow.restore(backup, plan, model: model)
+                    done("Restored. Your previous settings are in \((copy as NSString).abbreviatingWithTildeInPath). Some preferences apply the next time Devtop opens." + portNotes.map { " " + $0 }.joined())
                     dismiss()
                 } catch { failed = "Nothing was changed: \(error.localizedDescription)" }
             }
